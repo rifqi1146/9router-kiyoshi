@@ -77,7 +77,8 @@ describe("antigravity computeRetryDelay hook (D3)", () => {
   it("buildHeaders matches official IDE stream headers", () => {
     ag._lastSessionId = "sess-123";
     const h = ag.buildHeaders({ accessToken: "tok" }, true);
-    expect(h["User-Agent"]).toBe(ANTIGRAVITY_IDE_USER_AGENT);
+    // Live fingerprint wins over the static fallback on hosts with agy installed.
+    expect(h["User-Agent"]).toMatch(/^antigravity\/cli\/\d+\.\d+\.\d+ \(aidev_client; os_type=[a-z]+; arch=[a-z0-9]+; cl=\d+; auth_method=consumer\)$/);
     expect(h["Content-Type"]).toBe("application/json");
     expect(h["Authorization"]).toBe("Bearer tok");
     expect(h).not.toHaveProperty("X-Machine-Session-Id");

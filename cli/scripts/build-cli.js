@@ -191,16 +191,33 @@ function copyFingerprintAssets(appDir, cliAppDir) {
   }
 }
 
-function resolveGoBinary() {
+// The agwire sidecar must be built with Go >= 1.28: its ClientHello defaults
+// (post-quantum groups SecP256r1MLKEM768/SecP384r1MLKEM1024, ECH GREASE) are
+// pinned to the `go` directive in go/agwire/go.mod, which is 1.28. An older
+// toolchain builds a different ClientHello, so prefer a >= 1.28 toolchain
+// (gotip, AGWIRE_GO_BIN, then PATH's go) and otherwise keep the existing
+// binary. Accepts devel versions labelled go1.28-devel_*.
+function goVersionAtLeast128(bin) {
   try {
-    execFileSync("go", ["version"], { stdio: "ignore" });
-    return "go";
-  } catch {
-    if (process.platform !== "win32" && fs.existsSync("/usr/local/go/bin/go")) {
-      return "/usr/local/go/bin/go";
-    }
-    return null;
+    const out = execFileSync(bin, ["version"], { encoding: "utf8", timeout: 15000 });
+    const m = /go(\d+)\.(\d+)/.exec(out);
+    if (!m) return false;
+    const major = Number(m[1]), minor = Number(m[2]);
+    return major > 1 || (major === 1 && minor >= 28);
+  } catch { return false; }
+}
+
+function resolveGoBinary() {
+  const candidates = [];
+  if (process.env.AGWIRE_GO_BIN) candidates.push(process.env.AGWIRE_GO_BIN);
+  if (process.platform !== "win32") {
+    candidates.push("/root/sdk/gotip/bin/go", "/usr/local/go/bin/go");
   }
+  candidates.push("go");
+  for (const bin of candidates) {
+    if (goVersionAtLeast128(bin)) return bin;
+  }
+  return null;
 }
 
 function copyAgwireBinary(appDir, cliAppDir) {

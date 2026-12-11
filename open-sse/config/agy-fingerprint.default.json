@@ -1,6 +1,6 @@
 {
-  "version": "1.5.15",
-  "cl": "1027820220",
+  "version": "1.5.29",
+  "cl": "1041714785",
   "alpnProtocol": "http/1.1",
   "uaTemplate": "antigravity/cli/{version} (aidev_client; os_type={os}; arch={arch}; cl={cl}; auth_method=consumer)",
   "headers": [
@@ -11,7 +11,7 @@
     "content-type",
     "accept-encoding"
   ],
-  "capturedAt": "2026-11-23T08:12:18.515Z",
+  "capturedAt": "2026-12-11T17:43:09.338Z",
   "capturedFrom": {
     "host": "daily-cloudcode-pa.googleapis.com",
     "path": "/v1internal:loadCodeAssist",

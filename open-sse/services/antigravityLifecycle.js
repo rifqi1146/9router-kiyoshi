@@ -12,8 +12,12 @@
  *   POST /v1internal:fetchAvailableModels  {"project":"aicode-consumers"}
  *   POST /v1internal:retrieveUserQuotaSummary {"project":"aicode-consumers"}
  *   POST /v1internal:listExperiments       {"project":"aicode-consumers"}
- *   GET  aicode.googleapis.com/v1alpha:fetchConfig
  *   POST /v1internal:writeTrajectoryAcls   {"trajectoryId":"<uuid>"}
+ *
+ * `GET aicode.googleapis.com/v1alpha:fetchConfig` was dropped 2026-12-12: a
+ * fresh capture of agy 1.5.29 never calls it, and the path string does not
+ * exist in that binary at all. Sending it is a request the native client never
+ * makes.
  *
  * A gateway that only ever POSTs streamGenerateContent is a client with no
  * history: no experiment config, no admin-control state, no trajectory it can
@@ -23,7 +27,7 @@
  * swallowed and never block or fail the user's request.
  */
 
-import { antigravityFetch, antigravityPostJson } from "../utils/antigravityWire.js";
+import { antigravityPostJson } from "../utils/antigravityWire.js";
 import { ANTIGRAVITY_IDE_BASE_URL } from "../providers/shared.js";
 import { getFingerprint } from "./antigravityFingerprint.js";
 import { dbg } from "../utils/debugLog.js";
@@ -49,19 +53,6 @@ const preflightAt = new Map();
 const registeredTrajectories = new Map();
 const registrationWindows = new Map();
 
-function headersFor(accessToken) {
-  return { Authorization: `Bearer ${accessToken}` };
-}
-
-async function drain(response) {
-  try {
-    if (typeof response?.arrayBuffer === "function") await response.arrayBuffer();
-    else if (typeof response?.text === "function") await response.text();
-  } catch {
-    /* body is irrelevant; a failed drain must not surface */
-  }
-}
-
 async function postJson(endpoint, accessToken, payload, proxyOptions, timeoutMs) {
   const result = await antigravityPostJson(`${ANTIGRAVITY_IDE_BASE_URL}/v1internal:${endpoint}`, {
     token: accessToken,
@@ -70,22 +61,6 @@ async function postJson(endpoint, accessToken, payload, proxyOptions, timeoutMs)
     proxyOptions,
   });
   return result.status;
-}
-
-async function getConfig(accessToken, proxyOptions, timeoutMs) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error("antigravity lifecycle timeout")), timeoutMs);
-  try {
-    const response = await antigravityFetch("https://aicode.googleapis.com/v1alpha:fetchConfig", {
-      method: "GET",
-      headers: headersFor(accessToken),
-      signal: controller.signal,
-    }, proxyOptions);
-    await drain(response);
-    return response.status;
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 function remember(map, key, value) {
@@ -122,7 +97,6 @@ export async function ensureAntigravitySession({ connectionId, accessToken, proj
     ["listExperiments", postJson("listExperiments", accessToken, body, proxyOptions, PREFLIGHT_TIMEOUT_MS)],
     ["fetchAdminControls", postJson("fetchAdminControls", accessToken, body, proxyOptions, PREFLIGHT_TIMEOUT_MS)],
     ["fetchUserInfo", postJson("fetchUserInfo", accessToken, body, proxyOptions, PREFLIGHT_TIMEOUT_MS)],
-    ["aicodeFetchConfig", getConfig(accessToken, proxyOptions, PREFLIGHT_TIMEOUT_MS)],
   ];
 
   const results = await Promise.allSettled(tasks.map(([, p]) => p));

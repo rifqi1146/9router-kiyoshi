@@ -38,6 +38,7 @@ import { PassThrough, Readable } from "node:stream";
 import { getFingerprint, buildUserAgent, startFingerprintSync } from "../services/antigravityFingerprint.js";
 import { proxyAwareFetch } from "./proxyFetch.js";
 import { setBounded } from "./boundedMap.js";
+import { dbg } from "./debugLog.js";
 
 const MODULE_DIR = (() => {
   try { return path.dirname(fileURLToPath(import.meta.url)); } catch { return process.cwd(); }

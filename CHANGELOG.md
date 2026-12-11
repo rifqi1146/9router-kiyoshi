@@ -1,3 +1,15 @@
+# v0.7.2-kiyoshi (2026-12-12)
+
+Antigravity wire parity with `agy` 1.5.29 (captured 2026-12-12 through a local CONNECT recorder, six runs byte-consistent).
+
+- **Request shape**: restores `requestType: "agent"` on the chat path (dropped in `5798b308` over a correlated 429; the 1.5.29 capture shows it on every turn), rebuilds the inner request in native key order (`contents`, `systemInstruction`, `tools`, `labels`, `generationConfig`, `sessionId`), and drops the Gemini-CLI-only `toolConfig` that the executor used to re-add.
+- **Labels**: adds `trajectory_source: "CORTEX_TRAJECTORY_SOURCE_CLI"` (now ten keys like the native client) and fixes the off-by-one (`requestId` path step is 1-based, `last_step_index` and the `request_id` suffix are 0-based).
+- **System instruction**: role is now `"user"` with the full stock client block from `agy` 1.5.29 (template in `open-sse/config/antigravitySystem.js`, placeholders only for workspace/app-data/conversation inside `<user_information>`), replacing the 314-char stub. The caller's own system prompt still moves into the first user turn.
+- **Preflight**: drops the `GET aicode.googleapis.com/v1alpha:fetchConfig` call. The 1.5.29 binary contains no such path and never issues it.
+- **TLS parity**: builds the `agwire` sidecar with Go 1.28 (`go` directive bumped; build scripts prefer any Go >= 1.28 via `AGWIRE_GO_BIN` or `gotip`). The ClientHello is now identical to the native client (ECH GREASE `65037`, no `signature_algorithms_cert`, PQ groups `X25519MLKEM768`/`SecP256r1MLKEM768`/`SecP384r1MLKEM1024`, key shares `[4588, 24]`), verified at the byte level against a local recorder.
+- **Fix**: imports the missing `dbg` logger in `open-sse/utils/antigravityWire.js`.
+- **Verification**: antigravity+agwire suites pass (246 passed, 1 pre-existing failure in `antigravity-quota-routing` 30s-throttle, also failing on the base commit). Live smoke on Node A: `ag/gemini-4-hydrogen-high` non-stream and stream both returned `ok`.
+
 # v0.7.1-kiyoshi (2026-12-12)
 
 Merged upstream `decolua/9router` `v0.5.123` through `v0.6.1` (125 commits) into the `0.7.0` fork while preserving every Kiyoshi mod, the Motion System UI, and the 9-layer Antigravity anti-ban stack byte for byte (`git diff e80100f4` is empty for `open-sse/executors/antigravity.js`, `open-sse/utils/antigravityWire.js`, `go/agwire/` and the fingerprint services). Only the Antigravity model lists changed: `open-sse/providers/registry/antigravity.js` and `FAMILY_MEMBERS` in `open-sse/services/antigravityFamilyCooldown.js`.

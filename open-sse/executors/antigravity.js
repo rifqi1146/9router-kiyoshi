@@ -1,7 +1,8 @@
 import crypto from "crypto";
 import { BaseExecutor } from "./base.js";
 import { PROVIDERS } from "../config/providers.js";
-import { OAUTH_ENDPOINTS, ANTIGRAVITY_PROMPT_REWRITES, ANTIGRAVITY_DEFAULT_SYSTEM } from "../config/appConstants.js";
+import { OAUTH_ENDPOINTS, ANTIGRAVITY_PROMPT_REWRITES } from "../config/appConstants.js";
+import { ANTIGRAVITY_NATIVE_SYSTEM_TEMPLATE } from "../config/antigravitySystem.js";
 import { HTTP_STATUS } from "../config/runtimeConfig.js";
 import { resolveSessionId, toNumericSessionId } from "../utils/sessionManager.js";
 import { proxyAwareFetch } from "../utils/proxyFetch.js";
@@ -141,16 +142,21 @@ function deriveIdeIds({ body, request, credentials, model, requestType }) {
   return { requestId, conversationId, trajectoryId, step };
 }
 
+// Native agy 1.5.29 labels, captured 2026-12-12: ten keys, key order preserved.
+// `last_step_index` and the `request_id` suffix are 0-based while the requestId
+// path segment is 1-based, so the same turn reports both `.../1` and `-0`.
 function buildIdeLabels({ conversationId, trajectoryId, step, model }) {
   const isClaude = String(model || "").toLowerCase().includes("claude");
   const isNonGemini = isClaude || String(model || "").toLowerCase().includes("gpt");
+  const stepIndex = String(Math.max(0, step - 1));
   return {
     cascade_id: conversationId,
-    last_step_index: String(step),
+    last_step_index: stepIndex,
     model_enum: isClaude ? "MODEL_PLACEHOLDER_M400" : "MODEL_PLACEHOLDER_M318",
-    request_id: `${trajectoryId}-${step}`,
+    request_id: `${trajectoryId}-${stepIndex}`,
     root_cascade_id: conversationId,
     trajectory_id: trajectoryId,
+    trajectory_source: "CORTEX_TRAJECTORY_SOURCE_CLI",
     used_claude: isClaude ? "true" : "false",
     used_claude_conservative: "false",
     used_non_gemini_model: isNonGemini ? "true" : "false",
@@ -159,6 +165,15 @@ function buildIdeLabels({ conversationId, trajectoryId, step, model }) {
 
 function buildIdeRequestId(opts) {
   return deriveIdeIds(opts).requestId;
+}
+
+function buildAntigravitySystemPrompt({ conversationId, credentials }) {
+  const workspace = credentials?.workspace || process.cwd();
+  const appDataDir = credentials?.appDataDir || `${credentials?.homeDir || "/root"}/.gemini/antigravity-cli`;
+  return ANTIGRAVITY_NATIVE_SYSTEM_TEMPLATE
+    .replaceAll("{{WORKSPACE}}", workspace)
+    .replaceAll("{{APP_DATA_DIR}}", appDataDir)
+    .replaceAll("{{CONVERSATION_ID}}", conversationId);
 }
 
 export class AntigravityExecutor extends BaseExecutor {
@@ -407,20 +422,26 @@ export class AntigravityExecutor extends BaseExecutor {
     }
     delete requestWithoutTools.systemInstruction;
 
+    const { requestId, conversationId, trajectoryId, step } = deriveIdeIds({ body, request: { contents: finalContents, sessionId }, credentials, model, requestType: "agent" });
+    const labels = buildIdeLabels({ conversationId, trajectoryId, step, model });
+
     const generationConfig = { ...(requestWithoutTools.generationConfig || {}) };
     if (generationConfig.maxOutputTokens > MAX_ANTIGRAVITY_OUTPUT_TOKENS) {
       generationConfig.maxOutputTokens = MAX_ANTIGRAVITY_OUTPUT_TOKENS;
     }
 
+    // Native agy 1.5.29 request shape, captured 2026-12-12 from
+    // /v1internal:streamGenerateContent: six keys in this exact order,
+    // systemInstruction carried as role "user" with the stock client block,
+    // and no toolConfig / safetySettings (toolConfig is a Gemini-CLI field;
+    // the native client never sends it).
     const transformedRequest = {
-      ...requestWithoutTools,
-      generationConfig,
       ...(finalContents.length > 0 && { contents: finalContents }),
-      systemInstruction: { role: "system", parts: [{ text: ANTIGRAVITY_DEFAULT_SYSTEM }] },
+      systemInstruction: { role: "user", parts: [{ text: buildAntigravitySystemPrompt({ conversationId, credentials }) }] },
       ...(tools && { tools }),
+      labels,
+      generationConfig,
       sessionId,
-      safetySettings: undefined,
-      ...(tools?.length > 0 && { toolConfig: { functionCallingConfig: { mode: "VALIDATED" } } })
     };
 
     // Strip blacklisted thinking fields from top-level body (set by thinkingUnified.js at root, not body.request)
@@ -428,32 +449,28 @@ export class AntigravityExecutor extends BaseExecutor {
 
     this._lastSessionId = transformedRequest.sessionId; // cached for buildHeaders (base.execute order)
 
-    // Official Antigravity client omits `requestType` entirely on the agent
-    // (chat) path. Sending `requestType: "agent"` here (or leaking it through
-    // from an upstream envelope via the ...body spread below) makes Google
-    // bucket the request and return a detail-free 429 RESOURCE_EXHAUSTED even
-    // with quota available. `image_gen` and
-    // `search` buckets are unaffected and keep their own requestType.
-    delete body.requestType;
-
-    const { requestId, conversationId, trajectoryId, step } = deriveIdeIds({ body, request: transformedRequest, credentials, model, requestType: "agent" });
-    const labels = buildIdeLabels({ conversationId, trajectoryId, step, model });
-    transformedRequest.labels = labels;
     this._lastRequestId = requestId;
     console.log(`[Antigravity] agy ${getFingerprint().version} request: trajectory=${trajectoryId} step=${step} labels=`, JSON.stringify(labels));
+    // The native client sends `requestType: "agent"` on the chat path. It was
+    // dropped in 5798b308 because a correlated 429 looked like its fault; the
+    // 2026-12-12 capture of agy 1.5.29 shows the field on every turn, so
+    // parity wins. If a 429 storm returns, revert this one line first.
+    const { requestType: _droppedRequestType, ...restBody } = body;
     return {
-      ...body,
+      ...restBody,
       project: projectId,
       model: body.model || model,
       userAgent: "antigravity",
       requestId,
+      requestType: "agent",
       request: transformedRequest
     };
   }
 
   // The real client registers a trajectory right before the turn that uses it
   // (POST /v1internal:writeTrajectoryAcls) and runs a per-session preflight of
-  // listExperiments / fetchAdminControls / fetchUserInfo / aicode:fetchConfig.
+  // listExperiments / fetchAdminControls / fetchUserInfo (agy 1.5.29 runs no
+  // aicode fetchConfig call; verified 2026-12-12).
   // Both are fail-open: they are identity signals, not correctness requirements.
   //
   // The preflight is started first but only waited on for 1500 ms: it runs once

@@ -79,8 +79,10 @@ describe("antigravity client lifecycle", () => {
       expect(call.opts.token).toBe("tok");
     }
 
-    expect(wireCalls.map(({ url }) => url)).toContain("https://aicode.googleapis.com/v1alpha:fetchConfig");
-    expect(antigravityFetch.mock.calls[0][1].method).toBe("GET");
+    // agy 1.5.29 runs no aicode fetchConfig call (captured 2026-12-12); the
+    // preflight is three v1internal POSTs and nothing else.
+    expect(wireCalls.map(({ url }) => url)).not.toContain("https://aicode.googleapis.com/v1alpha:fetchConfig");
+    expect(antigravityFetch).not.toHaveBeenCalled();
   });
 
   it("does not repeat the preflight inside the TTL window", async () => {
@@ -92,7 +94,7 @@ describe("antigravity client lifecycle", () => {
     const second = await ensureAntigravitySession(opts);
     expect(second.skipped).toBe(true);
     expect(wireCalls.length).toBe(0);
-    expect(first).toBe(4);
+    expect(first).toBe(3);
   });
 
   it("re-runs the preflight once the TTL expires", async () => {
@@ -192,7 +194,9 @@ describe("antigravity client lifecycle", () => {
     // Not just the hook in isolation: the base executor must call it before fetch.
     expect(callsFor("writeTrajectoryAcls").length).toBe(1);
     expect(callsFor("listExperiments").length).toBe(1);
-    expect(antigravityFetch).toHaveBeenCalled();
+    // The stream itself goes through antigravityFetch (the executor's fetchImpl);
+    // the only removed call is the aicode fetchConfig GET.
+    expect(wireCalls.map(({ url }) => url)).not.toContain("https://aicode.googleapis.com/v1alpha:fetchConfig");
   });
 
   it("caps trajectory registrations per account per minute", async () => {
