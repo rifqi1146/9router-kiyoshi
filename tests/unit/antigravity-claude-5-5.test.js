@@ -10,35 +10,46 @@ const require = createRequire(import.meta.url);
 const { MODEL_SYNONYMS, MODEL_PATTERNS } = require("../../src/mitm/config.js");
 
 describe("Antigravity Claude 5.5 models (#4555, #4548)", () => {
-  it("does not advertise models the upstream no longer serves", () => {
-    // 2026-11-17: v1internal:fetchAvailableModels returns 23 ids and none of the
-    // Claude 5.5 / Gemini 3.6-3.7 / Argon / 3.1-pro family is among them. Sending
-    // them (or any id with a "(tier)" suffix) answers 404 NOT_FOUND, so the
-    // registry must not advertise them and must carry bare ids.
+  it("advertises exactly the ids a live fetchAvailableModels returns", () => {
+    // Re-measured 2026-12-11 against two Google AI Pro accounts. The response
+    // carries Claude 5.5, Gemini 4 Carbon/Hydrogen/Neon and the tiered 3.8 Flash
+    // lane; Argon, 3.6, 3.7 and 3.1-pro are gone. Anything absent answers 404
+    // NOT_FOUND, so only what the endpoint lists may be advertised.
     const agModels = getModelsByProviderId("ag");
     const ids = agModels.map((m) => m.id);
 
     for (const dead of [
-      "claude-sonnet-5-5", "claude-sonnet-5-5-high", "claude-opus-5-5", "claude-opus-5-5-high",
-      "gemini-4-argon-high", "gemini-3.7-flash-high", "gemini-3.6-flash-high",
+      "gemini-4-argon", "gemini-4-argon-high",
+      "gemini-3.7-flash-high", "gemini-3.6-flash-high",
       "gemini-3.1-pro-high", "gemini-pro-agent",
+      "gemini-3.8-flash", "gemini-3.8-flash-high", "gemini-3.8-flash-medium", "gemini-3.8-flash-low",
     ]) {
       expect(ids).not.toContain(dead);
     }
 
-    for (const live of ["gemini-3.8-flash", "gemini-3.8-flash-high", "claude-sonnet-4-6", "claude-opus-4-6-thinking"]) {
+    for (const live of [
+      "gemini-4-hydrogen", "gemini-4-hydrogen-xhigh", "gemini-4-carbon-high", "gemini-4-neon-xhigh",
+      "gemini-3-flash", "gemini-3.5-flash-lite",
+      "claude-opus-5-5", "claude-opus-5-5-high", "claude-sonnet-5-5-high",
+      "claude-sonnet-4-6", "claude-opus-4-6-thinking",
+    ]) {
       expect(ids).toContain(live);
     }
 
+    // The tier rides in generationConfig.thinkingConfig, so an upstream id may
+    // carry a preset suffix — but the bare part must be a live model key.
     for (const model of agModels) {
-      expect(model.upstreamModelId || model.id).not.toMatch(/\([^()]+\)$/);
+      const upstream = String(model.upstreamModelId || model.id);
+      expect(upstream).toMatch(/^[a-z0-9][a-z0-9.\-]*(\((low|medium|high|xhigh|max)\))?$/);
     }
   });
 
-  it("resolves upstream model IDs without a tier suffix", () => {
-    expect(getModelUpstreamId("ag", "gemini-3.8-flash")).toBe("gemini-3.8-flash-medium");
-    expect(getModelUpstreamId("ag", "gemini-3.8-flash-high")).toBe("gemini-3.8-flash-high");
-    expect(stripThinkingSuffix(getModelUpstreamId("ag", "gemini-3.8-flash-high"))).toBe("gemini-3.8-flash-high");
+  it("resolves upstream model IDs through the tiered upstream lanes", () => {
+    // Gemini 4 carries the tier in the parenthesised preset; the wire id is bare.
+    expect(getModelUpstreamId("ag", "gemini-4-hydrogen-xhigh")).toBe("gemini-4-hydrogen-xhigh(xhigh)");
+    expect(getModelUpstreamId("ag", "gemini-4-hydrogen")).toBe("gemini-4-hydrogen-high(high)");
+    // Claude 5.5 has no -max id upstream; the tier travels in thinkingConfig.
+    expect(getModelUpstreamId("ag", "claude-opus-5-5-max")).toBe("claude-opus-5-5-high(max)");
   });
 
   it("resolves capabilities for Claude 5.5 models", () => {

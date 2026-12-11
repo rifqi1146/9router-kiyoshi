@@ -93,6 +93,9 @@ function KeyForm({ initial, onSubmit, onCancel, submitLabel, busy }) {
   const [name, setName] = useState(initial?.name || "");
   const [quotaEnabled, setQuotaEnabled] = useState(Number(initial?.tokenLimit) > 0);
   const [tokenLimit, setTokenLimit] = useState(String(initial?.tokenLimit || ""));
+  const [costEnabled, setCostEnabled] = useState(Number(initial?.costLimit) > 0);
+  const [costLimit, setCostLimit] = useState(String(initial?.costLimit || ""));
+  const [note, setNote] = useState(initial?.note || "");
   const [period, setPeriod] = useState(initial?.tokenResetPeriod || "total");
   const [preset, setPreset] = useState(() => detectPreset(initial?.expiresAt).preset);
   const [custom, setCustom] = useState(() => detectPreset(initial?.expiresAt).custom);
@@ -118,7 +121,9 @@ function KeyForm({ initial, onSubmit, onCancel, submitLabel, busy }) {
     if (!name.trim()) return;
     const payload = {
       name: name.trim(),
+      note: note.trim(),
       tokenLimit: quotaEnabled ? Number(tokenLimit) || 0 : 0,
+      costLimit: costEnabled ? Number(costLimit) || 0 : 0,
       tokenResetPeriod: period,
       expiresAt: expiryToValue(preset, custom),
       access: { restricted: restrict, allow: restrict ? allow : [] },
@@ -171,10 +176,12 @@ function KeyForm({ initial, onSubmit, onCancel, submitLabel, busy }) {
             </div>
             <div>
               <label className={labelCls}>Reset period</label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {[
-                  { v: "total", l: "Lifetime total" },
-                  { v: "daily", l: "Daily (00:00 UTC)" },
+                  { v: "total", l: "Lifetime" },
+                  { v: "daily", l: "Daily" },
+                  { v: "weekly", l: "Weekly" },
+                  { v: "monthly", l: "Monthly" },
                 ].map((o) => (
                   <button
                     key={o.v}
@@ -193,6 +200,40 @@ function KeyForm({ initial, onSubmit, onCancel, submitLabel, busy }) {
             </div>
           </div>
         )}
+      </div>
+
+      <div className="rounded-control bg-surface-2 p-3">
+        <Toggle
+          checked={costEnabled}
+          onChange={setCostEnabled}
+          label="Spend limit"
+          description="Reject requests with 429 once the key has spent this much (same reset period as the token quota)"
+        />
+        {costEnabled && (
+          <div className="mt-3">
+            <label className={labelCls}>Max spend (USD)</label>
+            <input
+              className={inputCls}
+              type="number"
+              min="0"
+              step="0.01"
+              value={costLimit}
+              onChange={(e) => setCostLimit(e.target.value)}
+              placeholder="e.g. 5.00"
+            />
+          </div>
+        )}
+      </div>
+
+      <div>
+        <label className={labelCls}>Note</label>
+        <input
+          className={inputCls}
+          value={note}
+          maxLength={500}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="optional, e.g. for the staging bot"
+        />
       </div>
 
       <div>
@@ -304,10 +345,21 @@ function KeyRow({ item, onToggle, onEdit, onDelete, onCopy, copied }) {
   const status = statusOf(item);
   const expiry = expiryInfo(item.expiresAt);
   const limit = Number(item.tokenLimit) || 0;
-  const used = item.tokenResetPeriod === "daily" ? usage.dailyTokens || 0 : usage.totalTokens || 0;
+  const costLimit = Number(item.costLimit) || 0;
+  // Period usage is computed server-side against the key's reset window, so a
+  // weekly/monthly key reports the right number instead of a lifetime total.
+  const periodUsage = item.periodUsage || null;
+  const used = periodUsage ? Number(periodUsage.tokens) || 0
+    : item.tokenResetPeriod === "daily" ? usage.dailyTokens || 0
+    : usage.totalTokens || 0;
+  const spent = periodUsage ? Number(periodUsage.cost) || 0 : 0;
   const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
+  const costPct = costLimit > 0 ? Math.min(100, (spent / costLimit) * 100) : 0;
   const barTone =
     limit <= 0 ? "bg-surface-3" : pct >= 90 ? "bg-clay-500" : pct >= 75 ? "bg-brass-500" : "bg-brand-700 dark:bg-brand-500";
+  const costTone =
+    costPct >= 90 ? "bg-clay-500" : costPct >= 75 ? "bg-brass-500" : "bg-brand-700 dark:bg-brand-500";
+  const periodLabel = { daily: "Today", weekly: "This week", monthly: "This month" }[item.tokenResetPeriod] || "Lifetime";
   const restricted = item.access?.restricted;
 
   return (
@@ -317,6 +369,9 @@ function KeyRow({ item, onToggle, onEdit, onDelete, onCopy, copied }) {
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <h3 className="truncate text-sm font-semibold text-text-main">{item.name || "Untitled key"}</h3>
           </div>
+          {item.note ? (
+            <p className="mt-0.5 truncate text-[11px] text-text-muted">{item.note}</p>
+          ) : null}
 
           {/* Status as one quiet sentence, not a row of capsules. */}
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-text-muted">
@@ -406,9 +461,7 @@ function KeyRow({ item, onToggle, onEdit, onDelete, onCopy, copied }) {
         <div>
           <div className="mb-1 flex items-baseline justify-between">
             <span className="text-[11px] font-medium text-text-muted">
-              {limit > 0
-                ? `${item.tokenResetPeriod === "daily" ? "Today" : "Lifetime"} quota`
-                : "Token quota"}
+              {limit > 0 ? `${periodLabel} quota` : "Token quota"}
             </span>
             <span className="font-mono text-[11px] text-text-muted">
               {limit > 0 ? `${compact(used)} / ${compact(limit)}` : "unlimited"}
@@ -420,6 +473,19 @@ function KeyRow({ item, onToggle, onEdit, onDelete, onCopy, copied }) {
               style={{ width: limit > 0 ? `${pct}%` : "100%", opacity: limit > 0 ? 1 : 0.35 }}
             />
           </div>
+          {costLimit > 0 && (
+            <>
+              <div className="mb-1 mt-3 flex items-baseline justify-between">
+                <span className="text-[11px] font-medium text-text-muted">{periodLabel} spend</span>
+                <span className="font-mono text-[11px] text-text-muted">
+                  ${spent.toFixed(2)} / ${costLimit.toFixed(2)}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
+                <div className={`h-full rounded-full transition-all ${costTone}`} style={{ width: `${costPct}%` }} />
+              </div>
+            </>
+          )}
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-center">

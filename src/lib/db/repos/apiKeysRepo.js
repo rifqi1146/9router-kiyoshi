@@ -3,7 +3,44 @@ import { getAdapter } from "../driver.js";
 import { keyAccessFromColumns, keyAccessToColumns } from "@/shared/utils/keyAccess.js";
 import { KEY_ACCESS_UNRESTRICTED } from "@/shared/constants/keyAccess.js";
 
-const VALID_RESET_PERIODS = new Set(["total", "daily"]);
+const VALID_RESET_PERIODS = new Set(["total", "daily", "weekly", "monthly"]);
+
+function normalizeCostLimit(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** [startISO, endISO] of the reset period containing `now`; nulls for "total". */
+export function keyPeriodBounds(period, now = new Date()) {
+  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  if (period === "daily") {
+    return { start: new Date(y, m, d), end: new Date(y, m, d + 1) };
+  }
+  if (period === "weekly") {
+    const monday = d - ((now.getDay() + 6) % 7);
+    return { start: new Date(y, m, monday), end: new Date(y, m, monday + 7) };
+  }
+  if (period === "monthly") {
+    return { start: new Date(y, m, 1), end: new Date(y, m + 1, 1) };
+  }
+  return { start: null, end: null };
+}
+
+/** Spend of `key` in one reset period: { tokens, cost }. */
+export async function getKeyPeriodUsage(key, period = "total", now = new Date()) {
+  const empty = { tokens: 0, cost: 0 };
+  if (!key) return empty;
+  const db = await getAdapter();
+  const { start } = keyPeriodBounds(period, now);
+  const row = db.get(
+    `SELECT COALESCE(SUM(promptTokens + completionTokens), 0) AS tokens,
+            COALESCE(SUM(cost), 0) AS cost
+       FROM usageHistory
+      WHERE apiKey = ?${start ? " AND timestamp >= ?" : ""}`,
+    start ? [key, start.toISOString()] : [key]
+  ) || {};
+  return { tokens: Number(row.tokens) || 0, cost: Number(row.cost) || 0 };
+}
 
 function normalizeTokenLimit(value) {
   const n = Number(value);
@@ -76,6 +113,8 @@ function rowToKey(row) {
     access: keyAccessFromColumns(row.accessRestricted, row.accessAllow),
     tokenLimit: normalizeTokenLimit(row.tokenLimit),
     tokenResetPeriod: normalizeResetPeriod(row.tokenResetPeriod),
+    costLimit: normalizeCostLimit(row.costLimit),
+    note: row.note || null,
     expiresAt: row.expiresAt || null,
     expired: isExpired(row.expiresAt),
     injection: normalizeInjection(row.injection),
@@ -216,13 +255,15 @@ export async function createApiKey(name, machineId, options = {}) {
     access,
     tokenLimit: normalizeTokenLimit(options.tokenLimit),
     tokenResetPeriod: normalizeResetPeriod(options.tokenResetPeriod),
+    costLimit: normalizeCostLimit(options.costLimit),
+    note: typeof options.note === "string" ? options.note.slice(0, 500) : null,
     expiresAt: normalizeExpiresAt(options.expiresAt),
     injection: options.injection === false ? false : true,
   };
   const cols = keyAccessToColumns(access);
   db.run(
-    `INSERT INTO apiKeys(id, key, name, machineId, isActive, createdAt, accessRestricted, accessAllow, tokenLimit, tokenResetPeriod, expiresAt, injection)
-     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO apiKeys(id, key, name, machineId, isActive, createdAt, accessRestricted, accessAllow, tokenLimit, tokenResetPeriod, expiresAt, injection, costLimit, note)
+     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       apiKey.id,
       apiKey.key,
@@ -236,6 +277,8 @@ export async function createApiKey(name, machineId, options = {}) {
       apiKey.tokenResetPeriod,
       apiKey.expiresAt,
       apiKey.injection ? 1 : 0,
+      apiKey.costLimit,
+      apiKey.note,
     ]
   );
   return apiKey;
@@ -255,7 +298,7 @@ export async function updateApiKey(id, data) {
           SET key = ?, name = ?, machineId = ?, isActive = ?,
               accessRestricted = ?, accessAllow = ?,
               tokenLimit = ?, tokenResetPeriod = ?,
-              expiresAt = ?, injection = ?
+              expiresAt = ?, injection = ?, costLimit = ?, note = ?
         WHERE id = ?`,
       [
         merged.key,
@@ -268,6 +311,8 @@ export async function updateApiKey(id, data) {
         normalizeResetPeriod(merged.tokenResetPeriod),
         expiresAt,
         merged.injection === false ? 0 : 1,
+        normalizeCostLimit(merged.costLimit),
+        typeof merged.note === "string" ? merged.note.slice(0, 500) : null,
         id,
       ]
     );

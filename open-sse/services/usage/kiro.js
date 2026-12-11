@@ -4,6 +4,7 @@
 
 import { proxyAwareFetch } from "../../utils/proxyFetch.js";
 import { resolveDefaultProfileArn } from "../../config/kiroConstants.js";
+import { buildKiroIdentityHeaders } from "../../shared/kiroIdentity.js";
 import { U, parseResetTime } from "./shared.js";
 
 /**
@@ -56,6 +57,7 @@ export async function getKiroUsage(accessToken, providerSpecificData, proxyOptio
   // Without this header the GetUsageLimits call is rejected (401/403).
   const isApiKey = authMethod === "api_key";
   const isExternalIdp = authMethod === "external_idp";
+  const identityHeaders = buildKiroIdentityHeaders({ accessToken, providerSpecificData });
   const apiKeyHeaders = isApiKey ? { tokentype: "API_KEY" } : {};
   const externalIdpHeaders = isExternalIdp ? { TokenType: "EXTERNAL_IDP" } : {};
 
@@ -83,8 +85,7 @@ export async function getKiroUsage(accessToken, providerSpecificData, proxyOptio
           headers: {
             "Authorization": `Bearer ${accessToken}`,
             "Accept": "application/json",
-            "x-amz-user-agent": "aws-sdk-js/1.0.0 KiroIDE",
-            "user-agent": "aws-sdk-js/1.0.0 KiroIDE",
+            ...identityHeaders,
             ...apiKeyHeaders,
             ...externalIdpHeaders,
           },
@@ -101,6 +102,7 @@ export async function getKiroUsage(accessToken, providerSpecificData, proxyOptio
           "Content-Type": "application/x-amz-json-1.0",
           "x-amz-target": "AmazonCodeWhispererService.GetUsageLimits",
           "Accept": "application/json",
+          ...identityHeaders,
           ...apiKeyHeaders,
           ...externalIdpHeaders,
         },
@@ -124,6 +126,7 @@ export async function getKiroUsage(accessToken, providerSpecificData, proxyOptio
           headers: {
             "Authorization": `Bearer ${accessToken}`,
             "Accept": "application/json",
+            ...identityHeaders,
             ...apiKeyHeaders,
             ...externalIdpHeaders,
           },

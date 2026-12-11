@@ -15,6 +15,7 @@ import { resolveZedModels } from "open-sse/shared/zedAuth.js";
 import { resolveClineModels, resolveClinepassModels } from "open-sse/services/clinepassModels.js";
 import { NOUS_MODELS_URL, normalizeNousModels } from "open-sse/services/nous.js";
 import { resolveCommandCodeModels } from "open-sse/services/commandcodeModels.js";
+import { resolveMiniMaxModels } from "open-sse/services/minimaxModels.js";
 import codexProvider from "open-sse/providers/registry/codex.js";
 
 // In-memory cache for provider model lists. The dashboard re-hits this route on
@@ -562,6 +563,18 @@ const PROVIDER_MODELS_CONFIG = {
         models: getStaticProviderModels("grok-cli"),
         warning: result.warning || "Grok CLI returned no live models; using static catalog.",
       };
+    },
+  },
+  minimax: {
+    customResolver: async (conn) => (await resolveMiniMaxModels(conn)) ?? {
+      models: getStaticProviderModels("minimax"),
+      warning: "MiniMax returned no live models; falling back to static catalog.",
+    },
+  },
+  "minimax-cn": {
+    customResolver: async (conn) => (await resolveMiniMaxModels(conn)) ?? {
+      models: getStaticProviderModels("minimax-cn"),
+      warning: "MiniMax returned no live models; falling back to static catalog.",
     },
   },
   "ollama-local": {

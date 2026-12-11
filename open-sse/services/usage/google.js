@@ -164,28 +164,33 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
     if (!isFreeTier && data.models) {
       // Filter only recommended/important models (must match PROVIDER_MODELS ag ids)
       const importantModels = [
+        'gemini-4-hydrogen-xhigh',
+        'gemini-4-hydrogen-high',
+        'gemini-4-hydrogen-medium',
+        'gemini-4-hydrogen-low',
+        'gemini-4-hydrogen-sonar',
         'gemini-4-carbon-high',
         'gemini-4-carbon-medium',
         'gemini-4-carbon-low',
         'gemini-4-argon-high',
         'gemini-4-argon-medium',
         'gemini-4-argon-low',
-        'gemini-3.8-flash-high',
-        'gemini-3.8-flash-medium',
-        'gemini-3.8-flash-low',
-        'gemini-3.7-flash-high',
-        'gemini-3.7-flash-medium',
-        'gemini-3.7-flash-low',
-        'gemini-3.6-flash-high',
-        'gemini-3.6-flash-medium',
-        'gemini-3.6-flash-low',
-        'gemini-3.1-pro-high',
-        'gemini-pro-agent',
-        'gemini-3.1-pro-low',
+        'gemini-4-neon-xhigh',
+        'gemini-4-neon-high',
+        'gemini-4-neon-medium',
+        'gemini-4-neon-low',
+        'gemini-3-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-pro-orchestrator',
+        'gemini-pro-orchestrator-argon',
+        'gemini-pro-orchestrator-neon',
+        'claude-sonnet-5-5-max',
         'claude-sonnet-5-5-high',
         'claude-sonnet-5-5-medium',
         'claude-sonnet-5-5-low',
         'claude-sonnet-5-5',
+        'claude-opus-5-5-max',
         'claude-opus-5-5-high',
         'claude-opus-5-5-medium',
         'claude-opus-5-5-low',
@@ -195,6 +200,7 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
         'gpt-oss-120b-medium',
         // Image generation models
         'gemini-3.1-flash-image',
+        'gemini-nano-banana-3',
       ];
 
       for (const [modelKey, info] of Object.entries(data.models)) {
@@ -274,15 +280,20 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
 
       if (weeklyQuotas.claude_gpt_session && claudeModels.length > 0) {
         const allClaudeExhausted = claudeModels.every(([, q]) => (q.remainingPercentage ?? 0) === 0);
+        const maxResetAt = claudeModels.reduce((max, [, q]) =>
+          !max || (q.resetAt && new Date(q.resetAt) > new Date(max)) ? q.resetAt : max, null
+        );
         if (allClaudeExhausted && weeklyQuotas.claude_gpt_session.remainingPercentage > 0) {
-          const maxResetAt = claudeModels.reduce((max, [, q]) =>
-            !max || (q.resetAt && new Date(q.resetAt) > new Date(max)) ? q.resetAt : max, null
-          );
           weeklyQuotas.claude_gpt_session.used = weeklyQuotas.claude_gpt_session.total;
           weeklyQuotas.claude_gpt_session.remainingPercentage = 0;
           if (maxResetAt) {
             weeklyQuotas.claude_gpt_session.resetAt = maxResetAt;
           }
+        } else if (!weeklyQuotas.claude_gpt_session.resetAt && maxResetAt) {
+          // retrieveUserQuotaSummary omits resetTime on untouched (100%) 3p-5h buckets,
+          // while fetchAvailableModels still carries the per-model 5h reset timestamp.
+          weeklyQuotas.claude_gpt_session.resetAt = maxResetAt;
+          delete weeklyQuotas.claude_gpt_session.emptyMessage;
         }
       }
 

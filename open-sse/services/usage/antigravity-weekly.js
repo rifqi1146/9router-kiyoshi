@@ -100,13 +100,15 @@ export function parseWeeklyQuotaSummary(data) {
           const remaining = Math.round(total * remainingFraction);
           const used = Math.max(0, total - remaining);
 
+          const resetAt = parseResetTime(bucket.resetTime);
           result[target.key] = {
             used,
             total,
-            resetAt: parseResetTime(bucket.resetTime),
+            resetAt,
             remainingPercentage: remainingFraction * 100,
             unlimited: false,
             displayName: target.displayName,
+            ...(!resetAt && remainingFraction >= 1 ? { emptyMessage: "Window not started" } : {}),
           };
           break;
         }

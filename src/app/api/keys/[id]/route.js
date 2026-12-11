@@ -23,7 +23,7 @@ export async function PUT(request, { params }) {
   try {
     const { id } = await params;
     const body = await request.json();
-    const { isActive, access, name, tokenLimit, tokenResetPeriod, expiresAt, injection } = body || {};
+    const { isActive, access, name, tokenLimit, tokenResetPeriod, costLimit, note, expiresAt, injection } = body || {};
 
     const existing = await getApiKeyById(id);
     if (!existing) {
@@ -40,6 +40,13 @@ export async function PUT(request, { params }) {
     }
     if (tokenLimit !== undefined) updateData.tokenLimit = tokenLimit;
     if (tokenResetPeriod !== undefined) updateData.tokenResetPeriod = tokenResetPeriod;
+    if (costLimit !== undefined) updateData.costLimit = costLimit;
+    if (note !== undefined) {
+      if (typeof note !== "string") {
+        return NextResponse.json({ error: "Note must be a string" }, { status: 400 });
+      }
+      updateData.note = note.trim().slice(0, 500) || null;
+    }
     if (expiresAt !== undefined) updateData.expiresAt = expiresAt;
     if (injection !== undefined) updateData.injection = injection !== false;
     if (access !== undefined) {

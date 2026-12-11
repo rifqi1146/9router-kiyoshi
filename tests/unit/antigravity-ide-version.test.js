@@ -45,7 +45,7 @@ describe("Antigravity IDE version override", () => {
       const result = applyAntigravityIdeVersionOverride(
         bodyBuffer,
         headers,
-        `/v1internal/models/gemini-3.7-flash-tiered${endpoint}`
+        `/v1internal/models/gemini-4-carbon-tiered-high${endpoint}`
       );
 
       expect(result.applied).toBe(true);
@@ -77,7 +77,7 @@ describe("Antigravity IDE version override", () => {
     const result = applyAntigravityIdeVersionOverride(
       bodyBuffer,
       headers,
-      "/v1internal/models/gemini-3.7-flash-tiered:generateContent"
+      "/v1internal/models/gemini-4-carbon-tiered-high:generateContent"
     );
 
     expect(result.applied).toBe(false);

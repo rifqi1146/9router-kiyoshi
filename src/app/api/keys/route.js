@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getApiKeys, createApiKey, getAllKeyUsage, getKeyUsageTotals } from "@/lib/localDb";
+import { getApiKeys, createApiKey, getAllKeyUsage, getKeyUsageTotals, getKeyPeriodUsage } from "@/lib/localDb";
 import { getConsistentMachineId } from "@/shared/utils/machineId";
 import { validateKeyAccessInput } from "@/shared/utils/keyAccess.js";
 
@@ -13,7 +13,7 @@ export async function GET() {
       getAllKeyUsage(),
       getKeyUsageTotals(),
     ]);
-    const enriched = keys.map((k) => ({
+    const enriched = await Promise.all(keys.map(async (k) => ({
       ...k,
       usage: usageMap[k.key] || {
         totalTokens: 0,
@@ -21,7 +21,8 @@ export async function GET() {
         requests: 0,
         lastUsed: null,
       },
-    }));
+      periodUsage: await getKeyPeriodUsage(k.key, k.tokenResetPeriod || "total"),
+    })));
     // `totals` is every request that ever carried a key, deleted ones included.
     // The page summary reads this instead of summing the visible cards, so
     // deleting a key never rewinds the all-time counters.
@@ -36,7 +37,7 @@ export async function GET() {
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { name, tokenLimit, tokenResetPeriod, expiresAt, access, injection } = body || {};
+    const { name, tokenLimit, tokenResetPeriod, costLimit, note, expiresAt, access, injection } = body || {};
 
     if (!name || typeof name !== "string" || !name.trim()) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
@@ -53,6 +54,8 @@ export async function POST(request) {
     const apiKey = await createApiKey(name.trim(), machineId, {
       tokenLimit,
       tokenResetPeriod,
+      costLimit,
+      note,
       expiresAt,
       access: parsedAccess,
       injection: injection !== false,
@@ -68,6 +71,8 @@ export async function POST(request) {
         createdAt: apiKey.createdAt,
         tokenLimit: apiKey.tokenLimit,
         tokenResetPeriod: apiKey.tokenResetPeriod,
+        costLimit: apiKey.costLimit,
+        note: apiKey.note,
         expiresAt: apiKey.expiresAt,
         expired: apiKey.expired,
         access: apiKey.access,

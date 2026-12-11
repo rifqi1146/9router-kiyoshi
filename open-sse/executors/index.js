@@ -13,6 +13,8 @@ import { DefaultExecutor } from "./default.js";
 
 const LOADERS = {
   antigravity: async () => new (await import("./antigravity.js")).AntigravityExecutor(),
+  "google-ai-plan": async () => new (await import("./google-ai-plan.js")).GoogleAiPlanExecutor(),
+  claude: async () => new (await import("./claude.js")).ClaudeExecutor(),
   azure: async () => new (await import("./azure.js")).AzureExecutor(),
   "gemini-cli": async () => new (await import("./gemini-cli.js")).GeminiCLIExecutor(),
   github: async () => new (await import("./github.js")).GithubExecutor(),
@@ -25,6 +27,7 @@ const LOADERS = {
   cursor: async () => new (await import("./cursor.js")).CursorExecutor(),
   cu: async () => new (await import("./cursor.js")).CursorExecutor(), // Alias for cursor
   vertex: async () => new (await import("./vertex.js")).VertexExecutor("vertex"),
+  mistral: async () => new (await import("./mistral.js")).MistralExecutor(),
   "vertex-partner": async () => new (await import("./vertex.js")).VertexExecutor("vertex-partner"),
   opencode: async () => new (await import("./opencode.js")).OpenCodeExecutor(),
   "opencode-go": async () => new (await import("./opencode-go.js")).OpenCodeGoExecutor(),

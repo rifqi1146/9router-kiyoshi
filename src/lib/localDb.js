@@ -11,7 +11,7 @@ export {
   getProxyPools, getProxyPoolById,
   createProxyPool, updateProxyPool, deleteProxyPool,
   getApiKeys, getApiKeyById, getApiKeyByKey, createApiKey, updateApiKey, deleteApiKey, validateApiKey,
-  getKeyUsage, getAllKeyUsage, getKeyUsageTotals, normalizeTokenLimit, normalizeResetPeriod, normalizeExpiresAt, isExpired,
+  getKeyUsage, getAllKeyUsage, getKeyUsageTotals, getKeyPeriodUsage, keyPeriodBounds, normalizeTokenLimit, normalizeResetPeriod, normalizeExpiresAt, isExpired,
   getCombos, getComboById, getComboByName,
   createCombo, updateCombo, deleteCombo,
   getModelAliases, setModelAlias, deleteModelAlias,

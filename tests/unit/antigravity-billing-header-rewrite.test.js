@@ -7,13 +7,13 @@ const HEADER = "x-anthropic-billing-header: cc_version=2.1.275.f15; cc_entrypoin
 
 function systemTextSentToAntigravity(systemContent) {
   // OpenAI-format client (e.g. a proxy converting Claude Code to /v1/chat/completions).
-  const body = openaiToAntigravityRequest("gemini-3.8-flash-tiered", {
+  const body = openaiToAntigravityRequest("gemini-4-hydrogen-tiered-high", {
     messages: [
       { role: "system", content: systemContent },
       { role: "user", content: "hi" },
     ],
   }, true);
-  const finalBody = new AntigravityExecutor().transformRequest("gemini-3.8-flash-tiered", body, true, {});
+  const finalBody = new AntigravityExecutor().transformRequest("gemini-4-hydrogen-tiered-high", body, true, {});
   // #9030: the caller's system prompt is relocated into the first user turn so
   // the upstream filter sees only the stock client text in systemInstruction.
   const effectiveParts = [
@@ -25,13 +25,13 @@ function systemTextSentToAntigravity(systemContent) {
 
 describe("Antigravity strips the Claude Code billing header from system prompts", () => {
   it("keeps systemInstruction stock and moves the caller prompt into contents[0]", () => {
-    const body = openaiToAntigravityRequest("gemini-3.8-flash-tiered", {
+    const body = openaiToAntigravityRequest("gemini-4-hydrogen-tiered-high", {
       messages: [
         { role: "system", content: "custom system prompt" },
         { role: "user", content: "hi" },
       ],
     }, true);
-    const finalBody = new AntigravityExecutor().transformRequest("gemini-3.8-flash-tiered", body, true, {});
+    const finalBody = new AntigravityExecutor().transformRequest("gemini-4-hydrogen-tiered-high", body, true, {});
     expect(finalBody.request.systemInstruction.parts).toHaveLength(1);
     expect(finalBody.request.systemInstruction.parts[0].text).toContain("You are Antigravity");
     const first = (finalBody.request.contents?.[0]?.parts || []).map((p) => p.text || "").join("\n");

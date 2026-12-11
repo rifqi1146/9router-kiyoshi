@@ -18,11 +18,13 @@ import { resolveClinepassModels, resolveClineModels } from "open-sse/services/cl
 import { resolveGrokCliModels } from "open-sse/services/grokCliModels.js";
 import { resolveCursorModels } from "open-sse/services/cursorModels.js";
 import { resolveZedModels } from "open-sse/shared/zedAuth.js";
+import { resolveMiniMaxModels } from "open-sse/services/minimaxModels.js";
 import { resolveCommandCodeModels } from "open-sse/services/commandcodeModels.js";
 import { updateProviderCredentials } from "@/sse/services/tokenRefresh";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { capabilitiesFromServiceKind, getCapabilitiesForModel, aggregateComboCapabilities } from "open-sse/providers/capabilities.js";
 import { getThinkingLevels } from "open-sse/providers/thinkingLevels.js";
+import { getAzureDeploymentPool } from "open-sse/providers/azureDeployment.js";
 
 // noAuth free providers (no DB connection row, but exposed in /v1/models) ──
 // These providers ship their catalog via a static fetch endpoint + a filter,
@@ -52,7 +54,11 @@ const modelsListCache = new Map();
 
 function modelsListFingerprint({ connections, nodes, combos, customModels, modelAliases, disabledByAlias }) {
   const parts = [];
-  for (const c of connections) parts.push(`${c.id}:${c.provider}:${c.updatedAt}`);
+  for (const c of connections) {
+    const enabled = Array.isArray(c.providerSpecificData?.enabledModels) ? c.providerSpecificData.enabledModels.join(",") : "";
+    const prefix = c.providerSpecificData?.prefix || "";
+    parts.push(`${c.id}:${c.provider}:${c.updatedAt}:${prefix}:${enabled}`);
+  }
   for (const n of nodes) parts.push(`${n.id}:${n.type}:${n.updatedAt}`);
   for (const c of combos) parts.push(`${c.id}:${c.updatedAt}`);
   for (const m of customModels) parts.push(`${m.providerAlias}|${m.id}:${m.type || m.kind || "llm"}`);
@@ -137,6 +143,8 @@ const LIVE_MODEL_RESOLVERS = {
   },
   qoder: async (conn) => resolveQoderLiveModels(conn, "qoder"),
   "qoder-cn": async (conn) => resolveQoderLiveModels(conn, "qoder-cn"),
+  minimax: (conn) => resolveMiniMaxModels(conn),
+  "minimax-cn": (conn) => resolveMiniMaxModels(conn),
   kimchi: async (conn) => {
     const result = await resolveKimchiModels({
       accessToken: conn.accessToken,
@@ -645,7 +653,12 @@ export async function buildModelsList(kindFilter, options = {}) {
         || staticAlias
       ).trim();
       const providerModels = PROVIDER_MODELS[staticAlias] || [];
-      const enabledModels = conn?.providerSpecificData?.enabledModels;
+      let enabledModels = conn?.providerSpecificData?.enabledModels;
+      if (providerId === "azure") {
+        const pooledModels = connections.filter((connection) => connection.provider === providerId)
+          .flatMap((connection) => getAzureDeploymentPool(connection.providerSpecificData));
+        enabledModels = [...(Array.isArray(enabledModels) ? enabledModels : []), ...pooledModels];
+      }
       const hasExplicitEnabledModels =
         Array.isArray(enabledModels) && enabledModels.length > 0;
       const isCompatibleProvider =

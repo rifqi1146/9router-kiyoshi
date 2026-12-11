@@ -39,10 +39,21 @@ const CODEX_GPT_5_6_LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh
 // Opus/Sonnet 4.6 lack xhigh (Anthropic + Kiro docs) — keep the 4-level+max set.
 const CLAUDE_NO_XHIGH = ["none", "low", "medium", "high", "max"];
 
+// Antigravity Claude 5.5 exposes low/medium/high/max — no xhigh, and thinking
+// cannot be disabled (probed live 2026-12-11).
+const AG_CLAUDE_5_5_LEVELS = ["low", "medium", "high", "max"];
+
 // Model-name pattern overrides (glob, first match wins) — more precise than format default.
 const PATTERN_THINKING = [
-  // Gemini 4 (Argon) rejects "minimal" with 400 — LOW is the floor; cannot disable thinking.
+  // Gemini 4 Hydrogen and Neon add xhigh on top of low/medium/high (probed live
+  // 2026-12-11); Carbon and Argon stop at high. Must precede the *gemini-4* glob.
+  { pattern: "*gemini-4-hydrogen*", levels: ["low", "medium", "high", "xhigh"] },
+  { pattern: "*gemini-4-neon*", levels: ["low", "medium", "high", "xhigh"] },
   { pattern: "*gemini-4*", levels: ["low", "medium", "high"] },
+  { provider: "antigravity", pattern: "*claude*sonnet-5-5*", levels: AG_CLAUDE_5_5_LEVELS },
+  { provider: "antigravity", pattern: "*claude*opus-5-5*", levels: AG_CLAUDE_5_5_LEVELS },
+  { provider: "ag", pattern: "*claude*sonnet-5-5*", levels: AG_CLAUDE_5_5_LEVELS },
+  { provider: "ag", pattern: "*claude*opus-5-5*", levels: AG_CLAUDE_5_5_LEVELS },
   // Antigravity's Gemini 3.8 rejects "minimal" with 400 "Thinking level MINIMAL
   // is not supported for this model" (probed live 2026-11-18); LOW is the floor.
   // Scoped to antigravity: the public Gemini API is a different surface.

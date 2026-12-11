@@ -6,7 +6,7 @@
   AI routing gateway and local proxy for coding agents (Cline, OpenCode, Codex, Claude Code), based on [9Router Plinian](https://github.com/Azhar457/9router) (by Azhar457) and [9Router](https://github.com/decolua/9router) (by decolua). Includes Antigravity anti-ban protection with live `agy` binary fingerprint parity, Live Provider Pulse telemetry, real-time usage streaming, and an AMOLED dashboard.
 
   [![npm](https://img.shields.io/npm/v/9router-kiyoshi.svg)](https://www.npmjs.com/package/9router-kiyoshi)
-  [![Version](https://img.shields.io/badge/version-v0.7.0--kiyoshi-blue.svg)](./CHANGELOG.md)
+  [![Version](https://img.shields.io/badge/version-v0.7.1--kiyoshi-blue.svg)](./CHANGELOG.md)
   [![License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
   [Install](#installation) • [Features](#features-in-kiyoshi-edition) • [Antigravity Anti-Ban](#antigravity-anti-ban-protection) • [Pulse Telemetry](#live-provider-pulse-telemetry) • [Acknowledgments](#acknowledgments)
 
@@ -82,7 +82,7 @@ Accessible from the sidebar navigation at `/dashboard/pulse`:
 
 - Toggle sample windows across the last 50, 100, 200, or 500 requests on the fly.
 - Classify overall health by global success rate: Healthy at 90% or higher, Degraded from 70% to 89%, and Down below 70%. Latency is reported separately without downgrading a provider, since 100k to 380k token agent loops require 4 to 8s TTFT.
-- Break down metrics per provider (request counts, success rate, TTFT p50/p95, total duration p50, cache-hit percentage, input/output tokens, localized last-seen time), per model (such as `gemini-3.8-flash-high` vs `claude-sonnet-4-6`), and per account or key via SQLite `LEFT JOIN providerConnections`.
+- Break down metrics per provider (request counts, success rate, TTFT p50/p95, total duration p50, cache-hit percentage, input/output tokens, localized last-seen time), per model (such as `gemini-4-hydrogen-high` vs `claude-sonnet-4-6`), and per account or key via SQLite `LEFT JOIN providerConnections`.
 - Inspect HTTP status distribution (`200 OK`, `400 Bad Request`, `401 Unauthorized`, `500 Upstream Error`, `unknown`), recent upstream error previews, and a TTFT p50 vs p95 latency area chart.
 
 ---

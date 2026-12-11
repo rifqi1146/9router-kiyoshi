@@ -182,6 +182,9 @@ function normalizeOpenAILevel(level, supportedLevels) {
 
 function toGeminiThinkingLevel(cfg) {
   const raw = cfg.mode === "auto" ? "high" : (toLevel(cfg) || "high");
+  // Gemini 4 Hydrogen/Neon advertise xhigh; the generic effort map collapses it
+  // to high before the caps clamp can honour the advertised level.
+  if (raw === "xhigh") return "xhigh";
   return effortToThinkingLevel(raw);
 }
 

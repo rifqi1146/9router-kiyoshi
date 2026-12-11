@@ -337,8 +337,8 @@ describe("weekly quota isolation from existing quota", () => {
           status: 200,
           json: async () => ({
             models: {
-              "gemini-3.8-flash-high": {
-                displayName: "Gemini 3.8 Flash (High)",
+              "gemini-4-hydrogen-high": {
+                displayName: "Gemini 4 Hydrogen (High)",
                 quotaInfo: { remainingFraction: 0.85, resetTime: "2026-09-15T00:00:00Z" },
               },
             },
@@ -354,7 +354,7 @@ describe("weekly quota isolation from existing quota", () => {
     const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
     const result = await getAntigravityUsage("token", {});
 
-    expect(result.quotas["gemini-3.8-flash-high"]).toMatchObject({
+    expect(result.quotas["gemini-4-hydrogen-high"]).toMatchObject({
       used: 150,
       total: 1000,
       remainingPercentage: 85,
@@ -379,8 +379,8 @@ describe("weekly quota isolation from existing quota", () => {
           status: 200,
           json: async () => ({
             models: {
-              "gemini-3.8-flash-high": {
-                displayName: "Gemini 3.8 Flash (High)",
+              "gemini-4-hydrogen-high": {
+                displayName: "Gemini 4 Hydrogen (High)",
                 quotaInfo: { remainingFraction: 1, resetTime: "2026-09-15T00:00:00Z" },
               },
               "claude-sonnet-4-6": {
@@ -424,7 +424,7 @@ describe("weekly quota isolation from existing quota", () => {
     const result = await getAntigravityUsage("token", {});
 
     // Per-model quotas should be absent (free-tier accounts skip model parsing)
-    expect(result.quotas["gemini-3.8-flash-high"]).toBeUndefined();
+    expect(result.quotas["gemini-4-hydrogen-high"]).toBeUndefined();
     expect(result.quotas["claude-sonnet-4-6"]).toBeUndefined();
 
     // Only weekly quotas should appear
@@ -455,8 +455,8 @@ describe("weekly quota isolation from existing quota", () => {
           status: 200,
           json: async () => ({
             models: {
-              "gemini-3.8-flash-high": {
-                displayName: "Gemini 3.8 Flash (High)",
+              "gemini-4-hydrogen-high": {
+                displayName: "Gemini 4 Hydrogen (High)",
                 // Exhausted model: no remainingFraction, future resetTime (5h window reset)
                 quotaInfo: { resetTime: "2026-09-13T12:00:00Z" },
               },
@@ -498,7 +498,7 @@ describe("weekly quota isolation from existing quota", () => {
     const result = await getAntigravityUsage("token-exhausted", null);
 
     // Per-model quota should show exhausted
-    expect(result.quotas["gemini-3.8-flash-high"].remainingPercentage).toBe(0);
+    expect(result.quotas["gemini-4-hydrogen-high"].remainingPercentage).toBe(0);
 
     // 5h session quota should be reconciled to 0% with the family reset time
     expect(result.quotas.gemini_session).toMatchObject({

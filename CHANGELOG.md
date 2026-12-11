@@ -1,3 +1,19 @@
+# v0.7.1-kiyoshi (2026-12-11)
+
+Merged upstream `decolua/9router` `v0.5.123` through `v0.6.1` (125 commits) into the `0.7.0` fork while preserving every Kiyoshi mod, the Motion System UI, and the 9-layer Antigravity anti-ban stack byte for byte (`git diff v0.7.0-pre-merge` is empty for `open-sse/executors/antigravity.js`, `open-sse/utils/antigravityWire.js`, `go/agwire/` and the fingerprint services):
+
+- **Antigravity models only**: added the live `v1internal:fetchAvailableModels` catalogue (measured 2026-12-11 on two Google AI Pro accounts) — Gemini 4 Hydrogen (low/medium/high/xhigh + sonar), Carbon, Neon, orch lanes, older Flash lanes, Claude Sonnet/Opus 5.5 tiers, Nano Banana 3. Upstream deactivated Gemini 3.6/3.7/3.8 Flash, the 3.1-pro lane and Gemini 4 Argon, so those public ids were removed; MITM synonyms/patterns now collapse legacy Flash aliases onto Gemini 4. `xhigh` thinking now survives `toGeminiThinkingLevel` for Hydrogen/Neon. No anti-ban layer changed.
+- **Quota tracker**: `google.js` backfills the 5h Claude & GPT reset from per-model `fetchAvailableModels` timestamps (the summary omits `resetTime` on untouched 100% buckets), and untouched windows render "Window not started" instead of `N/A`, so the inactive account's Claude row no longer looks broken.
+- **Deps/security**: `next@16.4.6`, `node-forge@1.4.4`, `ws@8.23.2`, `wreq-js@3.3.0` floor, audit overrides (`cross-spawn`, `dompurify`, `minimatch`, `brace-expansion`); `npm audit` clean (0) for root and CLI.
+- **Kiro**: IDE identity `1.4.154` on every call through one shared builder (fixes the "version no longer supported" gate), `CreateResponse (/v1/responses)` fallback on `429 USER_REQUEST_RATE_EXCEEDED`, `TokenType` on catalog refresh, refresh error containment, `auto` vision capability, alias resolution in the capacity adapter.
+- **Codex**: schema `pattern` lookaround/`uniqueItems` stripping, in-stream overload fails over as a real 503 instead of an empty 200, GPT 6.2 Sol/Astra.
+- **Responses**: stalled upstream SSE while buffering a JSON reply times out at 120s (`RESPONSES_JSON_IDLE_TIMEOUT_MS`) and returns a routable 504 so combos fall back.
+- **Providers**: new `google-ai-plan` (Gemini Interactions + DPoP), `deeprelay`, `desearch`, `opendesign-go`, `qwencloud`, Azure deployment pools, OpenCode Console device sign-in for Go/Zen, Mistral Vibe executor, MiniMax M4 + live discovery (10 min cache, static fallback), Claude Code TLS wire via wreq-js, signed-thinking store across turns, published Claude pricing.
+- **RTK token saver**: `pytest` and `go test -json` filters (failures verbatim), ANSI/OSC + carriage-return normalization, Read-result exemption, identity block-first on OAuth nodes.
+- **Auth**: 429 locks release as soon as a fresh usage read proves quota is back; Claude/Codex lock probes run in the background while another account serves; a consumed Claude reset grant clears local model locks.
+- **API keys**: per-key USD spend limit beside tokens, `daily`/`weekly`/`monthly`/`total` windows (calendar periods, `401 key_expired` / `429 quota_exceeded` with `x-should-retry: false`), editable note, period-usage meter. New columns are additive and boot-synced, so existing keys keep working.
+- **Verification**: `node --check` clean on all changed non-JSX files; antigravity+gemini suites 281 passed / 5 failed, byte-identical to the `v0.7.0-pre-merge` baseline (sidecar fallback, 30s throttle, IDE headers, tool-result co-location). New and ported suites (MiniMax live+M4, Kiro gate, RTK, Codex bootstrap, Responses timeout, quota recovery, Mistral, TTS, HuggingFace, Azure pools, Gemini 4) all pass.
+
 # v0.7.0-kiyoshi (2026-11-23)
 
 Independent fork release (based on `9router-plinian` `v0.6.900`):

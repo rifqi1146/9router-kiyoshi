@@ -51,24 +51,41 @@ function isChatRequest(tool, req) {
 // Synonym map: rawModel from request → canonical alias key in mitmAlias DB
 const MODEL_SYNONYMS = {
   antigravity: {
-    "gemini-default": "gemini-3.8-flash-medium",
-    "gemini-3.5-flash-high": "gemini-3.8-flash-high",
-    "gemini-3.5-flash-medium": "gemini-3.8-flash-medium",
-    "gemini-3.5-flash-low": "gemini-3.8-flash-low",
-    "gemini-3.5-flash-extra-low": "gemini-3.8-flash-low",
-    "gemini-3.8-flash": "gemini-3.8-flash-medium",
-    "gemini-3.8-flash-high": "gemini-3.8-flash-high",
-    "gemini-3.8-flash-medium": "gemini-3.8-flash-medium",
-    "gemini-3.8-flash-low": "gemini-3.8-flash-low",
-    "gemini-3.7-flash-high": "gemini-3.7-flash-high",
-    "gemini-3.7-flash-medium": "gemini-3.7-flash-medium",
-    "gemini-3.7-flash-low": "gemini-3.7-flash-low",
-    "gemini-3.6-flash-high": "gemini-3.6-flash-high",
-    "gemini-3.6-flash-medium": "gemini-3.6-flash-medium",
-    "gemini-3.6-flash-low": "gemini-3.6-flash-low",
-    "gemini-3.1-pro-high": "gemini-pro-agent",
-    "gemini-3-pro-high": "gemini-pro-agent",
-    "gemini-3-pro-low": "gemini-3.1-pro-low",
+    // Gemini 3.6/3.7/3.8 and the 3.1-pro lane were deactivated upstream
+    // (verified 2026-12-11). Gemini 4 is the live family; old aliases collapse
+    // onto it so an existing IDE config keeps routing.
+    "gemini-default": "gemini-4-hydrogen-high",
+    "gemini-3.5-flash-high": "gemini-4-hydrogen-high",
+    "gemini-3.5-flash-medium": "gemini-4-hydrogen-medium",
+    "gemini-3.5-flash-low": "gemini-4-hydrogen-low",
+    "gemini-3.5-flash-extra-low": "gemini-4-hydrogen-low",
+    "gemini-3.8-flash": "gemini-4-hydrogen-high",
+    "gemini-3.8-flash-high": "gemini-4-hydrogen-high",
+    "gemini-3.8-flash-medium": "gemini-4-hydrogen-medium",
+    "gemini-3.8-flash-low": "gemini-4-hydrogen-low",
+    "gemini-3.7-flash-high": "gemini-4-carbon-high",
+    "gemini-3.7-flash-medium": "gemini-4-carbon-medium",
+    "gemini-3.7-flash-low": "gemini-4-carbon-low",
+    "gemini-3.6-flash-high": "gemini-4-carbon-high",
+    "gemini-3.6-flash-medium": "gemini-4-carbon-medium",
+    "gemini-3.6-flash-low": "gemini-4-carbon-low",
+    "gemini-4-hydrogen-xhigh": "gemini-4-hydrogen-xhigh",
+    "gemini-4-hydrogen-high": "gemini-4-hydrogen-high",
+    "gemini-4-hydrogen-medium": "gemini-4-hydrogen-medium",
+    "gemini-4-hydrogen-low": "gemini-4-hydrogen-low",
+    "gemini-4-hydrogen": "gemini-4-hydrogen",
+    "gemini-4-carbon-high": "gemini-4-carbon-high",
+    "gemini-4-carbon-medium": "gemini-4-carbon-medium",
+    "gemini-4-carbon-low": "gemini-4-carbon-low",
+    "gemini-4-carbon": "gemini-4-carbon",
+    "gemini-4-neon-xhigh": "gemini-4-neon-xhigh",
+    "gemini-4-neon-high": "gemini-4-neon-high",
+    "gemini-4-neon-medium": "gemini-4-neon-medium",
+    "gemini-4-neon-low": "gemini-4-neon-low",
+    "gemini-4-neon": "gemini-4-neon",
+    "gemini-3.1-pro-high": "gemini-pro-orchestrator",
+    "gemini-3-pro-high": "gemini-pro-orchestrator",
+    "gemini-3-pro-low": "gemini-pro-orchestrator",
     "claude-sonnet-5-5-high": "claude-sonnet-5-5-high",
     "claude-sonnet-5-5-medium": "claude-sonnet-5-5-medium",
     "claude-sonnet-5-5-low": "claude-sonnet-5-5-low",
@@ -99,11 +116,27 @@ const MODEL_SYNONYMS = {
 // Order matters: more specific patterns first. Catches AG renamed variants (e.g. gemini-pro-agent)
 const MODEL_PATTERNS = {
   antigravity: [
-    { match: /flash.*extra.*low|extra.*low.*flash|flash.*low|low.*flash/i, alias: "gemini-3.8-flash-low" },
-    { match: /flash.*medium|medium.*flash/i,                       alias: "gemini-3.8-flash-medium" },
-    { match: /flash.*agent|agent.*flash|flash/i,                   alias: "gemini-3.8-flash-high" },
-    { match: /pro.*low|low.*pro/i,                                 alias: "gemini-3.1-pro-low" },
-    { match: /gemini.*pro|pro.*gemini/i,                           alias: "gemini-pro-agent" },
+    // Gemini 4 first (the live family), then the older Flash/Pro lanes mapped
+    // onto it — upstream deactivated 3.6/3.7/3.8 on 2026-12-11.
+    { match: /hydrogen.*xhigh|xhigh.*hydrogen/i,                   alias: "gemini-4-hydrogen-xhigh" },
+    { match: /hydrogen.*high|high.*hydrogen/i,                     alias: "gemini-4-hydrogen-high" },
+    { match: /hydrogen.*medium|medium.*hydrogen/i,                 alias: "gemini-4-hydrogen-medium" },
+    { match: /hydrogen.*low|low.*hydrogen/i,                       alias: "gemini-4-hydrogen-low" },
+    { match: /hydrogen|sonar/i,                                    alias: "gemini-4-hydrogen" },
+    { match: /neon.*xhigh|xhigh.*neon/i,                           alias: "gemini-4-neon-xhigh" },
+    { match: /neon.*high|high.*neon/i,                             alias: "gemini-4-neon-high" },
+    { match: /neon.*medium|medium.*neon/i,                         alias: "gemini-4-neon-medium" },
+    { match: /neon.*low|low.*neon/i,                               alias: "gemini-4-neon-low" },
+    { match: /neon/i,                                              alias: "gemini-4-neon" },
+    { match: /carbon.*high|high.*carbon/i,                         alias: "gemini-4-carbon-high" },
+    { match: /carbon.*medium|medium.*carbon/i,                     alias: "gemini-4-carbon-medium" },
+    { match: /carbon.*low|low.*carbon/i,                           alias: "gemini-4-carbon-low" },
+    { match: /carbon/i,                                            alias: "gemini-4-carbon" },
+    { match: /flash.*extra.*low|extra.*low.*flash|flash.*low|low.*flash/i, alias: "gemini-4-hydrogen-low" },
+    { match: /flash.*medium|medium.*flash/i,                       alias: "gemini-4-hydrogen-medium" },
+    { match: /flash.*agent|agent.*flash|flash/i,                   alias: "gemini-4-hydrogen-high" },
+    { match: /pro.*low|low.*pro/i,                                 alias: "gemini-pro-orchestrator" },
+    { match: /gemini.*pro|pro.*gemini/i,                           alias: "gemini-pro-orchestrator" },
     { match: /opus.*5[.-]5.*high|5[.-]5.*opus.*high/i,             alias: "claude-opus-5-5-high" },
     { match: /opus.*5[.-]5.*medium|5[.-]5.*opus.*medium/i,         alias: "claude-opus-5-5-medium" },
     { match: /opus.*5[.-]5.*low|5[.-]5.*opus.*low/i,               alias: "claude-opus-5-5-low" },
@@ -174,14 +207,16 @@ function extractModel(url, body) {
     }
     const model = urlModel || parsed.model || null;
     const cleanModelName = String(model).replace(/^models\//, "");
-    if (cleanModelName === "gemini-3.6-flash-tiered" || cleanModelName === "gemini-3.7-flash-tiered" || cleanModelName === "gemini-3.8-flash-tiered") {
-      const ver = cleanModelName.includes("3.8") ? "3.8" : cleanModelName.includes("3.7") ? "3.7" : "3.6";
+    // Tiered Gemini 4 wire ids carry the family in the name and the level in
+    // thinkingConfig (gemini-4-hydrogen-tiered-high, ...-tiered-xhigh).
+    if (/^gemini-4-(hydrogen|carbon|neon)-tiered-/.test(cleanModelName)) {
       const rawLevel = parsed.request?.generationConfig?.thinkingConfig?.thinkingLevel
         || parsed.generationConfig?.thinkingConfig?.thinkingLevel;
-      const level = ["high", "medium", "low"].includes(String(rawLevel).toLowerCase())
+      const level = ["xhigh", "high", "medium", "low"].includes(String(rawLevel).toLowerCase())
         ? String(rawLevel).toLowerCase()
         : "medium";
-      return `gemini-${ver}-flash-${level}`;
+      const family = cleanModelName.match(/^gemini-4-(hydrogen|carbon|neon)/)[1];
+      return `gemini-4-${family}-${level}`;
     }
     return model;
   } catch {

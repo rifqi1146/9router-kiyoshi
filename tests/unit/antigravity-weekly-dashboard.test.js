@@ -131,7 +131,7 @@ describe("Antigravity dashboard normalization with weekly quotas", () => {
     // Exact scenario from Christian's account:
     const liveLikeData = {
       quotas: {
-        "gemini-3.8-flash-high": { used: 1000, total: 1000, remainingPercentage: 0, resetAt: "2026-09-23T06:00:17Z", displayName: "Gemini 3.8 Flash (High)" },
+        "gemini-4-hydrogen-high": { used: 1000, total: 1000, remainingPercentage: 0, resetAt: "2026-09-23T06:00:17Z", displayName: "Gemini 4 Hydrogen (High)" },
         "claude-sonnet-4-6": { used: 1000, total: 1000, remainingPercentage: 0, resetAt: "2026-09-20T19:00:21Z", displayName: "Claude 3.7 Sonnet" },
         "gpt-oss-120b-medium": { used: 1000, total: 1000, remainingPercentage: 0, resetAt: "2026-09-20T19:00:21Z", displayName: "GPT-OSS 120B (Medium)" },
         "gemini-3.1-flash-image": { used: 1000, total: 1000, remainingPercentage: 0, resetAt: "2026-09-23T06:00:17Z", displayName: "Gemini 3.1 Flash Image" },
@@ -281,35 +281,34 @@ describe("Antigravity dashboard normalization with weekly quotas", () => {
     });
   });
 
-  it("falls back to per-model Gemini 4 Argon quota when summary endpoint is unavailable", () => {
-    const fallbackWithArgon = {
+  it("falls back to the worst per-model Gemini 4 quota when the summary endpoint is unavailable", () => {
+    // Gemini 4 Argon and 3.8 Flash were deactivated upstream (2026-12-11); the
+    // live families are Hydrogen, Carbon and Neon. With no summary buckets the
+    // dashboard collapses the family to its most-consumed member.
+    const fallbackWithGemini4 = {
       quotas: {
-        "gemini-4-argon-high": {
+        "gemini-4-hydrogen-high": {
           used: 570,
           total: 1000,
           resetAt: "2026-11-04T20:20:52.000Z",
           remainingPercentage: 43,
-          displayName: "Gemini 4 Argon (High)",
+          displayName: "Gemini 4 Hydrogen (High)",
         },
-        "gemini-3.8-flash-high": {
+        "gemini-4-carbon-high": {
           used: 0,
           total: 1000,
           resetAt: "2026-11-04T17:23:23.000Z",
           remainingPercentage: 100,
-          displayName: "Gemini 3.8 Flash (High)",
+          displayName: "Gemini 4 Carbon (High)",
         },
       },
     };
 
-    const quotas = parseQuotaData("antigravity", fallbackWithArgon);
-    expect(quotas.map((q) => q.modelKey)).toEqual(["gemini_argon", "gemini"]);
+    const quotas = parseQuotaData("antigravity", fallbackWithGemini4);
+    expect(quotas.map((q) => q.modelKey)).toEqual(["gemini"]);
     expect(quotas[0]).toMatchObject({
-      name: "Gemini 4 Argon",
-      remainingPercentage: 43,
-    });
-    expect(quotas[1]).toMatchObject({
       name: "Gemini (Flash / Pro)",
-      remainingPercentage: 100,
+      remainingPercentage: 43,
     });
   });
 });

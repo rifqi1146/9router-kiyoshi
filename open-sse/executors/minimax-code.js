@@ -1,6 +1,14 @@
 import { DefaultExecutor } from "./default.js";
 import { refreshMiniMaxCodeToken } from "../services/tokenRefresh.js";
 import { getLeaseToken, invalidateLeaseToken, isLeaseConnection } from "../services/minimaxCodeLease.js";
+import { FETCH_CONNECT_TIMEOUT_MS } from "../config/runtimeConfig.js";
+
+// MiniMax Code gateways can delay headers until generation has finished, so this
+// lane gets its own (larger) header budget. Env: MINIMAX_CODE_RESPONSE_HEADERS_TIMEOUT_MS.
+function responseHeadersTimeoutMs() {
+  const n = parseInt(process.env.MINIMAX_CODE_RESPONSE_HEADERS_TIMEOUT_MS ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : FETCH_CONNECT_TIMEOUT_MS;
+}
 
 // MiniMax Code reports credit/quota exhaustion as 402/403 (and 429) with a
 // body that names the balance. chatCore treats 401/403 as refresh-and-retry
@@ -42,6 +50,11 @@ export async function normalizeQuotaResponse(response) {
 }
 
 export class MinimaxCodeExecutor extends DefaultExecutor {
+  constructor(provider) {
+    super(provider);
+    this.config = { ...this.config, timeoutMs: responseHeadersTimeoutMs() };
+  }
+
   async execute(args) {
     // Lease connections carry no stored token — borrow one from the desktop
     // broker per request (the lease manager caches until near expiry).

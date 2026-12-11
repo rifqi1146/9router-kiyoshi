@@ -92,6 +92,10 @@ export const TABLES = {
       // tokenResetPeriod: 'total' (lifetime) or 'daily' (resets at midnight UTC)
       tokenLimit: "INTEGER DEFAULT 0",
       tokenResetPeriod: "TEXT DEFAULT 'total'",
+      // USD spend limit within the same reset window (0 = unlimited), plus a
+      // free-text note shown on the key card. Both additive; older rows read 0/null.
+      costLimit: "REAL DEFAULT 0",
+      note: "TEXT",
       // Expiration timestamp (ISO string, e.g. 2026-11-10T00:00:00.000Z).
       // NULL or empty = unlimited lifetime.
       expiresAt: "TEXT",

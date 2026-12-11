@@ -8,7 +8,24 @@ import { buildClineHeaders } from "../shared/clineAuth.js";
 import { proxyAwareFetch } from "../utils/proxyFetch.js";
 import { injectReasoningContent } from "../utils/reasoningContentInjector.js";
 import { stripUnsupportedParams } from "../translator/concerns/paramSupport.js";
-import { extractClaudeSessionIdFromUserId } from "../utils/claudeCloaking.js";
+import { extractClaudeSessionIdFromUserId, isOfficialAnthropicBase } from "../utils/claudeCloaking.js";
+import { claudeTlsFetch, isClaudeTlsReady, isClaudeTlsCertError, disableClaudeTls } from "../services/claudeTlsClient.js";
+
+// wreq-js drives the proxy tunnel itself, so proxyAwareFetch hands it the resolved proxy URL.
+// A cert failure (TLS-inspecting proxy/antivirus) replays once on the native path, which owns the insecure fallback.
+const CLAUDE_TLS_DIRECT_FETCH = Object.assign(
+  async (url, options, proxyUrl) => {
+    try {
+      return await claudeTlsFetch(url, options, proxyUrl);
+    } catch (error) {
+      if (!isClaudeTlsCertError(error)) throw error;
+      disableClaudeTls(error.message);
+      const { directFetch, proxyUrl: _proxyUrl, ...nativeOptions } = options;
+      return proxyAwareFetch(url, nativeOptions, proxyUrl ? { enabled: true, url: proxyUrl } : null);
+    }
+  },
+  { proxyCapable: true }
+);
 
 // OpenAI-compatible nodes can front a provider with its own parameter limits
 // (e.g. Groq's 16384 max_completion_tokens ceiling). Detect the upstream by
@@ -114,6 +131,20 @@ const REFRESH_GRANTS = Object.fromEntries(
 export class DefaultExecutor extends BaseExecutor {
   constructor(provider) {
     super(provider, PROVIDERS[provider] || PROVIDERS.openai);
+  }
+
+  async execute(args) {
+    if (!args.directFetch && this.usesClaudeCodeWire(args)) {
+      args = { ...args, directFetch: CLAUDE_TLS_DIRECT_FETCH };
+    }
+    return await super.execute(args);
+  }
+
+  // Claude OAuth to first-party Anthropic rides the Claude Code TLS/header wire once wreq-js is loaded.
+  usesClaudeCodeWire({ model, stream, credentials }) {
+    if (this.provider !== "claude") return false;
+    if (!isOfficialAnthropicBase(this.buildUrl(model, stream, 0, credentials))) return false;
+    return isClaudeTlsReady();
   }
 
   transformRequest(model, body, stream, credentials) {
@@ -322,7 +353,10 @@ export class DefaultExecutor extends BaseExecutor {
       clinepass: () => this.refreshCline(credentials.refreshToken, proxyOptions),
       kimi: () => this.refreshKimi(credentials, proxyOptions),
       "kimi-coding": () => this.refreshKimi(credentials, proxyOptions),
-      kilocode: () => this.refreshKilocode(credentials.refreshToken, proxyOptions)
+      kilocode: () => this.refreshKilocode(credentials.refreshToken, proxyOptions),
+      // Console device grant is JSON, declared by oauth.refresh.encoding
+      "opencode-go": () => this.refreshFromGrant(credentials, proxyOptions),
+      "opencode-zen": () => this.refreshFromGrant(credentials, proxyOptions)
     };
 
     const refresher = refreshers[this.provider];

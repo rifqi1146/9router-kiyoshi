@@ -32,6 +32,21 @@ function generateFakeUserID(sessionId, apiKey) {
   return `{"device_id":"${deviceId}","account_uuid":"${accountUuid}","session_id":"${sessionUuid}"}`;
 }
 
+// First-party Anthropic only. A custom gateway is not allowed to receive the
+// billing/cch fingerprint just because its URL contains the Anthropic hostname.
+export function isOfficialAnthropicBase(baseUrl) {
+  const raw = String(baseUrl || "").trim();
+  if (!raw) return true;
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" &&
+      url.hostname === "api.anthropic.com" &&
+      (url.port === "" || url.port === "443");
+  } catch {
+    return false;
+  }
+}
+
 export function extractClaudeSessionIdFromUserId(userId) {
   if (typeof userId !== "string" || !userId) return null;
   if (userId[0] === "{") {

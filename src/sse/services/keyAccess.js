@@ -22,7 +22,7 @@
 // does not grant calling a member directly by name — that needs its own entry.
 // The check runs before any credential lookup, so a denied request never
 // touches a provider account.
-import { getApiKeyByKey, getKeyUsage } from "@/lib/db/repos/apiKeysRepo.js";
+import { getApiKeyByKey, getKeyUsage, getKeyPeriodUsage, keyPeriodBounds } from "@/lib/db/repos/apiKeysRepo.js";
 import { getCombos } from "@/lib/db/repos/combosRepo.js";
 import { getModelInfo, getComboModels } from "./model.js";
 import { resolveProviderId } from "@/shared/constants/providers.js";
@@ -207,6 +207,14 @@ export async function filterModelsListForKey(ctx, list) {
  *
  * @returns {Promise<Response|null>} a 429 Response when the key is over quota.
  */
+const PERIOD_LABELS = { total: "lifetime", daily: "daily", weekly: "weekly", monthly: "monthly" };
+
+function keyLimitError(status, type, code, message, retryAfterSec) {
+  const headers = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "x-should-retry": "false" };
+  if (retryAfterSec) headers["retry-after"] = String(retryAfterSec);
+  return new Response(JSON.stringify({ type: "error", error: { type, code, message } }), { status, headers });
+}
+
 export async function enforceKeyQuota(request) {
   const apiKey = extractClientApiKey(request);
   if (!apiKey) return null;
@@ -218,23 +226,35 @@ export async function enforceKeyQuota(request) {
     return errorResponse(HTTP_STATUS.UNAUTHORIZED, "API key is disabled");
   }
   if (record.expired) {
-    log.warn("AUTH", `key-quota: key "${record.name || record.id}" is expired (expiredAt=${record.expiresAt})`);
-    return errorResponse(HTTP_STATUS.UNAUTHORIZED, "API key has expired");
+    const name = record.name || record.id;
+    log.warn("AUTH", `key-quota: key "${name}" is expired (expiredAt=${record.expiresAt})`);
+    return keyLimitError(HTTP_STATUS.UNAUTHORIZED, "authentication_error", "key_expired",
+      `API key "${name}" expired at ${record.expiresAt}.`);
   }
 
-  const limit = Number(record.tokenLimit) || 0;
-  if (limit <= 0) return null; // unlimited
+  const tokenLimit = Number(record.tokenLimit) || 0;
+  const costLimit = Number(record.costLimit) || 0;
+  if (tokenLimit <= 0 && costLimit <= 0) return null; // unlimited
 
-  const usage = await getKeyUsage(apiKey);
-  const used = record.tokenResetPeriod === "daily" ? usage.dailyTokens : usage.totalTokens;
-  if (used < limit) return null;
+  const period = PERIOD_LABELS[record.tokenResetPeriod] ? record.tokenResetPeriod : "total";
+  const label = PERIOD_LABELS[period];
+  const { tokens, cost } = await getKeyPeriodUsage(apiKey, period);
+  const { end } = keyPeriodBounds(period);
+  const resetNote = end ? ` Resets at ${end.toISOString()}.` : " Raise the limit in the dashboard to continue.";
+  const retryAfterSec = end ? Math.max(1, Math.ceil((end.getTime() - Date.now()) / 1000)) : null;
+  const name = record.name || record.id;
 
-  const period = record.tokenResetPeriod === "daily" ? "daily" : "total";
-  log.warn(
-    "AUTH",
-    `key-quota: key "${record.name || record.id}" exceeded ${period} quota (${used}/${limit} tokens)`
-  );
-  return errorResponse(HTTP_STATUS.RATE_LIMITED, "Quota exceeded for this API key");
+  if (tokenLimit > 0 && tokens >= tokenLimit) {
+    log.warn("AUTH", `key-quota: key "${name}" exceeded ${label} token quota (${tokens}/${tokenLimit} tokens)`);
+    return keyLimitError(HTTP_STATUS.RATE_LIMITED, "rate_limit_error", "quota_exceeded",
+      `API key "${name}" reached its ${label} token limit of ${tokenLimit} tokens (${tokens} used).${resetNote}`, retryAfterSec);
+  }
+  if (costLimit > 0 && cost >= costLimit) {
+    log.warn("AUTH", `key-quota: key "${name}" exceeded ${label} spend quota ($${cost.toFixed(2)}/$${costLimit.toFixed(2)})`);
+    return keyLimitError(HTTP_STATUS.RATE_LIMITED, "rate_limit_error", "quota_exceeded",
+      `API key "${name}" reached its ${label} spend limit of $${costLimit.toFixed(2)} ($${cost.toFixed(2)} used).${resetNote}`, retryAfterSec);
+  }
+  return null;
 }
 
 

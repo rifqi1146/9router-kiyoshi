@@ -182,8 +182,8 @@ describe("antigravity client lifecycle", () => {
   it("runs the lifecycle through the base executor path", async () => {
     const ag = new AntigravityExecutor();
     await ag.execute({
-      model: "gemini-3.8-flash-high",
-      body: { model: "gemini-3.8-flash-high", request: { contents: [{ role: "user", parts: [{ text: "hi" }] }] } },
+      model: "gemini-4-hydrogen-high",
+      body: { model: "gemini-4-hydrogen-high", request: { contents: [{ role: "user", parts: [{ text: "hi" }] }] } },
       stream: true,
       credentials: { accessToken: "tok", connectionId: "conn-e2e", projectId: "aicode-consumers" },
       log: null,
