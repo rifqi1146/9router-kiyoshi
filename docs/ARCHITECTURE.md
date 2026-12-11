@@ -1,6 +1,6 @@
 # 9Router-Kiyoshi Architecture
 
-_Last updated: 2026-11-22_
+_Last updated: 2026-12-12_
 
 ## Executive Summary
 
@@ -455,7 +455,7 @@ flowchart LR
 
 ### Persistence
 
-- `src/lib/db/index.js` (with `src/lib/localDb.js` shim): SQLite persistent config/state (`driver.js` isolates `NEXT_PHASE` builds to in-memory `sql.js`, and `sqljsAdapter.js` refuses to overwrite active `-wal` databases)
+- `src/lib/db/index.js` (with `src/lib/localDb.js` shim): SQLite persistent config/state (`driver.js` isolates `NEXT_PHASE` builds to in-memory `sql.js`, and `sqljsAdapter.js` refuses to overwrite active `-wal` databases). `apiKeys` gained `costLimit` and `note` in `v0.7.1`; both are additive and synced at boot, so existing keys keep working without a manual migration.
 - `src/lib/usageDb.js`: usage history and rolling request logs
 
 ### UI, Mobile Layout & Motion System
@@ -468,7 +468,11 @@ flowchart LR
 
 Specialized executors:
 
-- `antigravity`: 9-Layer Anti-Ban Defense (Layers 1-5 ported from OmniRoute: header scrubbing, 429 refusal guard, 429 engine, family lockout, jittered pacing; Layers 6-9 engineered by Kiyoshi: authentic `aicode-consumers` project ID, 5m quota polling, official `agy` 1.5.11 binary parity `cl=1024248524`, PKCE S256 OAuth with single-use state binding, preflight lifecycle emulation with `Accept-Encoding: gzip` and transparent `proxyFetch.js` gzip/deflate/br decompression on MITM-bypassed hosts, telemetry `request.labels`, prompt relocation #9030, and 120s first-token watchdog).
+- `antigravity`: 9-Layer Anti-Ban Defense (Layers 1-5 ported from OmniRoute: header scrubbing, 429 refusal guard, 429 engine, family lockout, jittered pacing; Layers 6-9 engineered by Kiyoshi: authentic `aicode-consumers` project ID, 5m quota polling, live `agy` binary parity recaptured every 30 minutes (`DATA_DIR/agy-fingerprint.json`, measured `1.5.29` / `cl=1041714785` on this host), PKCE S256 OAuth with single-use state binding, preflight lifecycle emulation with `Accept-Encoding: gzip` and transparent `proxyFetch.js` gzip/deflate/br decompression on MITM-bypassed hosts, telemetry `request.labels`, prompt relocation #9030, and 120s first-token watchdog). Model ids track the live `v1internal:fetchAvailableModels` response; `v0.7.1` removed the deactivated Gemini 3.6/3.7/3.8 Flash, 3.1-pro, and Argon ids and added Gemini 4 Hydrogen/Carbon/Neon plus Claude Sonnet/Opus 5.5.
+- `google-ai-plan`: Gemini Interactions API with DPoP signing.
+- `deeprelay`, `desearch`, `opendesign-go`, `qwencloud`: OpenAI-compatible provider definitions added in `v0.7.1`.
+- `kiro`: IDE identity `1.4.154` shared builder plus `CreateResponse` fallback on `429 USER_REQUEST_RATE_EXCEEDED`.
+- `codex`: JSON-schema `pattern` lookaround and `uniqueItems` stripping, in-stream overload mapped to a real 503.
 - `open-sse/services/antigravity429Engine.js`: 429 classifier plus `parseQuotaResetMsFromError()`, which reads the real per-model reset from the Cloud Code error body (`quotaResetTimeStamp`, `RetryInfo.retryDelay`, `"reset after XhYmZs"`). `fetchAvailableModels.quotaInfo` only exposes the shared `gemini-5h` bucket, so the body is the only per-model source of truth.
 - `gemini-cli`
 - `github`
