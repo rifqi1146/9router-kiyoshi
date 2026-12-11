@@ -155,3 +155,5 @@ agent.md
 /AI-Jailbreaks/
 /BlackFriday-GPTs-Prompts/
 scripts/.icon-subset.json
+
+!scripts/deploy-node-a.sh
